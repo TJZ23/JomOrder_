@@ -3382,22 +3382,30 @@ function SellerStudio({ store, products, orders, reviews, prepChecked, focusPin,
             <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-900/30">
               <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-300"><Ic k="Zap" className="h-4 w-4" />{t('pos.batchActions')}</span>
               {pendingCount > 0 && (
-                <button onClick={() => {
-                  orders.filter(o => o.status === 'Pending Verification').forEach(o => actions.setOrderStatus(o.id, 'Preparing', null));
-                  onToast('success', `${pendingCount} ${t('toast.batchVerified')}`);
-                }}
-                  className="press flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-primary-dark">
-                  <Ic k="BadgeCheck" className="h-4 w-4" />{t('pos.verifyAll')} ({pendingCount})
-                </button>
+                <ConfirmActionButton
+                  t={t}
+                  label={`${t('pos.verifyAll')} (${pendingCount})`}
+                  icon="BadgeCheck"
+                  baseCls="bg-primary text-white hover:bg-primary-dark"
+                  armedCls="border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                  onConfirm={() => {
+                    orders.filter(o => o.status === 'Pending Verification').forEach(o => actions.setOrderStatus(o.id, 'Preparing', null));
+                    onToast('success', `${pendingCount} ${t('toast.batchVerified')}`);
+                  }}
+                />
               )}
               {prepCount > 0 && (
-                <button onClick={() => {
-                  orders.filter(o => o.status === 'Preparing').forEach(o => actions.setOrderStatus(o.id, 'Ready for Pickup', null));
-                  onToast('success', `${prepCount} ${t('toast.batchReady')}`);
-                }}
-                  className="press flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-emerald-700">
-                  <Ic k="BellRing" className="h-4 w-4" />{t('pos.batchReady')} ({prepCount})
-                </button>
+                <ConfirmActionButton
+                  t={t}
+                  label={`${t('pos.batchReady')} (${prepCount})`}
+                  icon="BellRing"
+                  baseCls="bg-emerald-600 text-white hover:bg-emerald-700"
+                  armedCls="border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-600 dark:bg-amber-900/40 dark:text-amber-300"
+                  onConfirm={() => {
+                    orders.filter(o => o.status === 'Preparing').forEach(o => actions.setOrderStatus(o.id, 'Ready for Pickup', null));
+                    onToast('success', `${prepCount} ${t('toast.batchReady')}`);
+                  }}
+                />
               )}
             </div>
           )}
