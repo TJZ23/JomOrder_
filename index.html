@@ -306,6 +306,7 @@ const I18N: Record<Language, Record<string, string>> = {
     'pos.report': 'AI Receipt Verification', 'pos.amount': 'Amount', 'pos.channel': 'Channel', 'pos.ref': 'Ref',
     'pos.confidence': 'Confidence', 'pos.livePINs': 'Live PINs', 'pos.noPIN': 'No live order with PIN',
     'pos.unpaid': 'UNPAID ⚠️', 'pos.paid': 'PAID ✅', 'pos.batchActions': '1-Tap Batch Actions',
+    'pos.confirmTap': '⚠️ Tap Again to Confirm!',
     'prep.generate': 'Generate Prep Summary', 'prep.copy': '📋 Copy for WhatsApp Group',
     'prep.progress': 'Prep progress', 'prep.done': 'done', 'prep.pcs': 'pcs', 'prep.across': 'across',
     'prep.nothing': 'Nothing to prep yet', 'prep.nothingSub': 'When buyers order, the total quantity of every item lands here.',
@@ -432,6 +433,7 @@ const I18N: Record<Language, Record<string, string>> = {
     'pos.report': 'Pengesahan Resit AI', 'pos.amount': 'Jumlah', 'pos.channel': 'Saluran', 'pos.ref': 'Rujukan',
     'pos.confidence': 'Keyakinan', 'pos.livePINs': 'PIN aktif', 'pos.noPIN': 'Tiada pesanan aktif dengan PIN',
     'pos.unpaid': 'BELUM BAYAR ⚠️', 'pos.paid': 'SUDAH BAYAR ✅', 'pos.batchActions': 'Tindakan Kelompok 1-Ketuk',
+    'pos.confirmTap': '⚠️ Ketuk Sekali Lagi untuk Sahkan!',
     'prep.generate': 'Jana Ringkasan Penyediaan', 'prep.copy': '📋 Salin untuk Kumpulan WhatsApp',
     'prep.progress': 'Kemajuan penyediaan', 'prep.done': 'selesai', 'prep.pcs': 'keping', 'prep.across': 'merentasi',
     'prep.nothing': 'Belum ada yang perlu disediakan', 'prep.nothingSub': 'Apabila pembeli membuat pesanan, jumlah setiap item akan muncul di sini.',
@@ -558,6 +560,7 @@ const I18N: Record<Language, Record<string, string>> = {
     'pos.report': 'AI 收据核销报告', 'pos.amount': '金额', 'pos.channel': '渠道', 'pos.ref': '编号',
     'pos.confidence': '置信度', 'pos.livePINs': '当前 PIN', 'pos.noPIN': '没有该 PIN 的进行中订单',
     'pos.unpaid': '未支付 ⚠️', 'pos.paid': '已支付 ✅', 'pos.batchActions': '一键批量操作',
+    'pos.confirmTap': '⚠️ 再点一次确认！',
     'prep.generate': '生成备餐汇总', 'prep.copy': '📋 复制到 WhatsApp 群',
     'prep.progress': '备餐进度', 'prep.done': '完成', 'prep.pcs': '份', 'prep.across': '横跨',
     'prep.nothing': '暂无需备餐', 'prep.nothingSub': '买家下单后，每件商品的数量会显示在这里。',
@@ -1093,6 +1096,15 @@ function StatusPill({ status, t }: { status: OrderStatus; t: (k: string) => stri
   if (status === 'Ready for Pickup') return <Pill tone="emerald"><Ic k="BellRing" className="h-3.5 w-3.5" />{t('status.ready')}</Pill>;
   if (status === 'Completed') return <Pill tone="emerald"><Ic k="CheckCircle2" className="h-3.5 w-3.5" />{t('status.completed')}</Pill>;
   return <Pill tone="rose"><Ic k="XCircle" className="h-3.5 w-3.5" />{t('status.rejected')}</Pill>;
+}
+
+/* Plain translated status label (no pill chrome) for filter buttons and tables. */
+function StatusPillLabel({ status, t }: { status: OrderStatus; t: (k: string) => string }) {
+  if (status === 'Pending Verification') return <>{t('status.pending')}</>;
+  if (status === 'Preparing') return <>{t('status.preparing')}</>;
+  if (status === 'Ready for Pickup') return <>{t('status.ready')}</>;
+  if (status === 'Completed') return <>{t('status.completed')}</>;
+  return <>{t('status.rejected')}</>;
 }
 
 function Modal({ children, onClose, maxWidth = 'max-w-2xl' }: { children: React.ReactNode; onClose: () => void; maxWidth?: string }) {
@@ -2505,6 +2517,35 @@ function ConfirmReceiptButton({ onConfirm, t }: { onConfirm: () => void; t: (k: 
   );
 }
 
+/* Two-step confirmation for seller POS action buttons (misclick protection).
+   First tap arms the button (red warning + countdown); second tap fires the action. */
+function ConfirmActionButton({ onConfirm, label, icon, baseCls, armedCls, t }: {
+  onConfirm: () => void; label: string; icon: string;
+  baseCls: string; armedCls: string; t: (k: string) => string;
+}) {
+  const [armed, setArmed] = useState(false);
+  const [countdown, setCountdown] = useState(5);
+
+  useEffect(() => {
+    if (!armed) return;
+    if (countdown <= 0) { setArmed(false); setCountdown(5); return; }
+    const timer = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [armed, countdown]);
+
+  return armed ? (
+    <button onClick={() => { setArmed(false); setCountdown(5); onConfirm(); }}
+      className={`press flex items-center gap-1.5 rounded-xl border-2 px-3.5 py-2 text-xs font-bold shadow transition ${armedCls}`}>
+      <Ic k="AlertTriangle" className="h-4 w-4" />{t('pos.confirmTap')} ({countdown}s)
+    </button>
+  ) : (
+    <button onClick={() => { setArmed(true); setCountdown(5); }}
+      className={`press flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow transition ${baseCls}`}>
+      <Ic k={icon} className="h-4 w-4" />{label}
+    </button>
+  );
+}
+
 function BuyerOrderCard({ order, store, hasReviewed, onLeaveReview, onConfirmReceipt, t, lang }: {
   order: Order; store?: Store; hasReviewed: boolean; onLeaveReview: (o: Order) => void;
   onConfirmReceipt: (o: Order) => void; t: (k: string) => string; lang: Language;
@@ -2917,7 +2958,6 @@ function StudioOrderCard({ order, onStatus, onScan, onToast, t, lang }: {
 }) {
   const [lightbox, setLightbox] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [confirmReject, setConfirmReject] = useState(false);
 
   const runScan = (then?: () => void) => {
     if (scanning) return;
@@ -3006,27 +3046,43 @@ function StudioOrderCard({ order, onStatus, onScan, onToast, t, lang }: {
         <div className="flex flex-wrap gap-2 pt-1">
           {order.status === 'Pending Verification' && (
             <>
-              <button onClick={() => { onStatus(order.id, 'Preparing', null); onToast('success', `#${order.id} → ${t('status.preparing')}`); }}
-                className="press flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-primary-dark">
-                <Ic k="BadgeCheck" className="h-4 w-4" />{t('status.preparing')}
-              </button>
-              <button onClick={() => setConfirmReject(true)}
-                className="press flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-600 shadow-sm transition hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400">
-                <Ic k="Undo2" className="h-4 w-4" />{t('status.rejected')}
-              </button>
+              <ConfirmActionButton
+                t={t}
+                label={t('status.preparing')}
+                icon="BadgeCheck"
+                baseCls="bg-primary text-white hover:bg-primary-dark"
+                armedCls="border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                onConfirm={() => { onStatus(order.id, 'Preparing', null); onToast('success', `#${order.id} → ${t('status.preparing')}`); }}
+              />
+              <ConfirmActionButton
+                t={t}
+                label={t('status.rejected')}
+                icon="Undo2"
+                baseCls="border border-rose-300 bg-white text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400"
+                armedCls="border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-900/40 dark:text-rose-300"
+                onConfirm={() => { onStatus(order.id, 'Rejected', null); onToast('info', `#${order.id} ${t('toast.rejected')}`); }}
+              />
             </>
           )}
           {order.status === 'Preparing' && (
-            <button onClick={() => { onStatus(order.id, 'Ready for Pickup', null); onToast('success', `#${order.id} ${t('toast.batchReady')}`); }}
-              className="press flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-emerald-700">
-              <Ic k="BellRing" className="h-4 w-4" />{t('status.ready')}
-            </button>
+            <ConfirmActionButton
+              t={t}
+              label={t('status.ready')}
+              icon="BellRing"
+              baseCls="bg-emerald-600 text-white hover:bg-emerald-700"
+              armedCls="border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-600 dark:bg-amber-900/40 dark:text-amber-300"
+              onConfirm={() => { onStatus(order.id, 'Ready for Pickup', null); onToast('success', `#${order.id} ${t('toast.batchReady')}`); }}
+            />
           )}
           {order.status === 'Ready for Pickup' && (
-            <button onClick={() => { onStatus(order.id, 'Completed', 'seller'); onToast('success', `📦 #${order.id} ${t('toast.handoverSeller')}`); }}
-              className="press flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-emerald-700">
-              <Ic k="Handshake" className="h-4 w-4" />{t('pos.handover')}
-            </button>
+            <ConfirmActionButton
+              t={t}
+              label={t('pos.handover')}
+              icon="Handshake"
+              baseCls="bg-emerald-600 text-white hover:bg-emerald-700"
+              armedCls="border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-600 dark:bg-amber-900/40 dark:text-amber-300"
+              onConfirm={() => { onStatus(order.id, 'Completed', 'seller'); onToast('success', `📦 #${order.id} ${t('toast.handoverSeller')}`); }}
+            />
           )}
         </div>
       </div>
@@ -3042,20 +3098,6 @@ function StudioOrderCard({ order, onStatus, onScan, onToast, t, lang }: {
               <img src={order.payment_proof_url} alt={`Receipt #${order.id}`} className="max-h-[55vh] w-auto max-w-full rounded-lg object-contain" />
             </div>
             {order.ai_scan_result && <AIScanReport result={order.ai_scan_result} t={t} />}
-          </div>
-        </div>
-      )}
-
-      {confirmReject && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onMouseDown={() => setConfirmReject(false)}>
-          <div className="fade-in w-full max-w-sm rounded-3xl bg-white p-5 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100" onMouseDown={e => e.stopPropagation()}>
-            <h3 className="flex items-center gap-2 text-base font-bold"><Ic k="AlertTriangle" className="h-5 w-5 text-rose-500" />{t('status.rejected')}?</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">#{order.id} — {t('misc.stockRestored')}.</p>
-            <div className="mt-4 flex gap-2">
-              <button onClick={() => setConfirmReject(false)} className="press flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('orders.cancel')}</button>
-              <button onClick={() => { onStatus(order.id, 'Rejected', null); setConfirmReject(false); onToast('info', `#${order.id} ${t('toast.rejected')}`); }}
-                className="press flex-1 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white shadow transition hover:bg-rose-700">{t('status.rejected')}</button>
-            </div>
           </div>
         </div>
       )}
@@ -3374,7 +3416,7 @@ function SellerStudio({ store, products, orders, reviews, prepChecked, focusPin,
             {statusPills.map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
                 className={`press flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${statusFilter === s ? 'border-primary bg-primary text-white shadow' : 'border-slate-300 bg-white text-slate-600 hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>
-                {s === 'All' ? (lang === 'zh' ? '全部' : lang === 'bm' ? 'Semua' : 'All') : t('status.' + s.toLowerCase().replace(' ', '')).replace('rejected', s === 'Rejected' ? t('status.rejected') : s) || s}
+                {s === 'All' ? (lang === 'zh' ? '全部' : lang === 'bm' ? 'Semua' : 'All') : <StatusPillLabel status={s} t={t} />}
                 <span className={`rounded-full px-1.5 text-[10px] font-extrabold ${statusFilter === s ? 'bg-white/25' : s === 'Pending Verification' && pillCount(s) > 0 ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{pillCount(s)}</span>
               </button>
             ))}
